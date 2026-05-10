@@ -32,16 +32,20 @@
         android:name=".LocationTrackerApp"
         android:usesCleartextTraffic="true">
         <activity
-            android:name=".presentation.ui.MainActivity"
+            android:name=".presentation.ui.SplashActivity"
             android:exported="true"
-            android:label="@string/app_name"
             android:theme="@style/Theme.LocationTracker">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".presentation.ui.MainActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.LocationTracker" />
 
         <service
             android:name=".service.LocationService"

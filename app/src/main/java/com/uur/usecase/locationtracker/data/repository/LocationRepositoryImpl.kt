@@ -28,15 +28,15 @@ class LocationRepositoryImpl @Inject constructor(
         return when {
             batteryLevel > 50 -> LocationRequest.Builder(
                 Priority.PRIORITY_HIGH_ACCURACY, 5_000L
-            ).setMinUpdateDistanceMeters(10f).build()
+            ).setMinUpdateDistanceMeters(1f).build()
 
             batteryLevel > 20 -> LocationRequest.Builder(
-                Priority.PRIORITY_BALANCED_POWER_ACCURACY, 15_000L
-            ).setMinUpdateDistanceMeters(30f).build()
+                Priority.PRIORITY_BALANCED_POWER_ACCURACY, 10_000L
+            ).setMinUpdateDistanceMeters(5f).build()
 
             else -> LocationRequest.Builder(
                 Priority.PRIORITY_LOW_POWER, 30_000L
-            ).setMinUpdateDistanceMeters(50f).build()
+            ).setMinUpdateDistanceMeters(20f).build()
         }
     }
 
@@ -54,12 +54,13 @@ class LocationRepositoryImpl @Inject constructor(
                             provider = androidLocation.provider ?: "unknown"
                         )
 
-                        if (location.isAccurate()) {
-                            Timber.d("Location update: ${location.formattedCoordinates()}")
-                            trySend(location)
+                       if (location.isAccurate()) {
+                           Timber.d("Location update: ${location.formattedCoordinates()}")
+                           trySend(location)
                         } else {
                             Timber.w("Noisy location ignored: accuracy=${location.accuracy}m")
                         }
+
                     }
                 }
             }

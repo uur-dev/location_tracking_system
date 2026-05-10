@@ -23,4 +23,10 @@
     <string name="label_updated_default">Updated: --</string>
     <string name="btn_start">▶ Start</string>
     <string name="btn_stop">⏹ Stop</string>
+
+    <string name="splash_title">Location Tracker</string>
+    <string name="splash_subtitle">We need your permission to track location in the background for accurate monitoring.</string>
+    <string name="btn_allow_permissions">Allow Permissions</string>
+    <string name="btn_open_settings">Open Settings</string>
+    <string name="permission_rationale">This app requires location and background location permissions to function correctly. Please grant them to continue.</string>
 </resources>

@@ -1,5 +1,8 @@
 package com.uur.usecase.locationtracker.presentation.ui
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
@@ -34,38 +37,14 @@ class MainActivity : AppCompatActivity() {
 
     private var locationMarker: Marker? = null
 
-    private val locationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        val granted = permissions[android.Manifest.permission.ACCESS_FINE_LOCATION] == true
-
-        if (granted) {
-            Timber.d("Location permission granted")
-            requestBackgroundPermission()
-        } else {
-            Toast.makeText(this, getString(R.string.permission_location_required), Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private val backgroundPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        val granted = permissions[android.Manifest.permission.ACCESS_BACKGROUND_LOCATION] == true
-
-        if (granted) {
-            Timber.d("Background permission granted")
-            Toast.makeText(this, getString(R.string.bg_tracking_ready), Toast.LENGTH_SHORT).show()
-        } else {
-            Toast.makeText(
-                this,
-                getString(R.string.permission_bg_denied),
-                Toast.LENGTH_LONG
-            ).show()
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        if (!PermissionHelper.hasAllPermissions(this)) {
+            startActivity(Intent(this, SplashActivity::class.java))
+            finish()
+            return
+        }
 
         binding = LayoutActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -73,7 +52,6 @@ class MainActivity : AppCompatActivity() {
         setupMap()
         setupButtons()
         observeState()
-        checkPermissions()
 
         if (ServiceHelper.isServiceRunning(this)) {
             viewModel.startTracking()
@@ -93,25 +71,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupButtons() {
         binding.btnStart.setOnClickListener {
-            when {
-                !PermissionHelper.hasLocationPermission(this) -> {
-                    checkPermissions()
-                }
-
-                !GpsHelper.isGpsEnabled(this) -> {
-                    viewModel.onGpsStateChanged(false)
-                    Toast.makeText(
-                        this,
-                        getString(R.string.gps_turn_on_message),
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-
-                else -> {
-                    ServiceHelper.startLocationService(this)
-                    viewModel.startTracking()
-                    Toast.makeText(this, getString(R.string.service_started), Toast.LENGTH_SHORT).show()
-                }
+            if (!GpsHelper.isGpsEnabled(this)) {
+                viewModel.onGpsStateChanged(false)
+                Toast.makeText(
+                    this,
+                    getString(R.string.gps_turn_on_message),
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {
+                ServiceHelper.startLocationService(this)
+                viewModel.startTracking()
+                Toast.makeText(this, getString(R.string.service_started), Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -124,8 +94,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun observeState() {
         lifecycleScope.launch {
-            viewModel.uiState.collect { state ->
-                updateUI(state)
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.uiState.collect { state ->
+                    updateUI(state)
+                }
             }
         }
     }
@@ -164,6 +136,8 @@ class MainActivity : AppCompatActivity() {
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
             }
             binding.mapView.overlays.add(locationMarker)
+            // Zoom in closer when we get the first location
+            binding.mapView.controller.setZoom(MAP_ZOOM_LEVEL)
         }
 
         locationMarker?.position = geoPoint
@@ -171,32 +145,6 @@ class MainActivity : AppCompatActivity() {
         binding.mapView.invalidate()
     }
 
-    private fun checkPermissions() {
-        when {
-            PermissionHelper.hasAllPermissions(this) -> {
-                Timber.d("All permissions already granted")
-            }
-
-            !PermissionHelper.hasLocationPermission(this) -> {
-                locationPermissionLauncher.launch(PermissionHelper.LOCATION_PERMISSIONS)
-            }
-
-            !PermissionHelper.hasBackgroundPermission(this) -> {
-                requestBackgroundPermission()
-            }
-        }
-    }
-
-    private fun requestBackgroundPermission() {
-        Toast.makeText(
-            this,
-            getString(R.string.bg_permission_explanation),
-            Toast.LENGTH_LONG
-        ).show()
-
-        backgroundPermissionLauncher.launch(PermissionHelper.BACKGROUND_PERMISSION)
-    }
-    
     private fun formatTime(timestamp: Long): String {
         val sdf = SimpleDateFormat(TIME_FORMAT, Locale.getDefault())
         return sdf.format(Date(timestamp))
@@ -204,6 +152,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!PermissionHelper.hasAllPermissions(this)) {
+            startActivity(Intent(this, SplashActivity::class.java))
+            finish()
+            return
+        }
         binding.mapView.onResume()
         if (ServiceHelper.isServiceRunning(this)) {
             viewModel.startTracking()
@@ -223,7 +176,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val DEFAULT_LATITUDE = 24.8607
         private const val DEFAULT_LONGITUDE = 67.0011
-        private const val MAP_ZOOM_LEVEL = 15.0
+        private const val MAP_ZOOM_LEVEL = 18.5
         private const val TIME_FORMAT = "HH:mm:ss"
     }
 }

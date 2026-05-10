@@ -20,7 +20,6 @@ class LocationViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LocationUIState())
-
     val uiState: StateFlow<LocationUIState> = _uiState.asStateFlow()
 
     init {
@@ -32,25 +31,20 @@ class LocationViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val cached = repository.getLastLocation()
-
                 _uiState.update {
                     it.copy(
                         currentLocation = cached,
                         isLoadingCache = false
                     )
                 }
-
                 if (cached != null) {
                     Timber.d("Cache loaded: ${cached.formattedCoordinates()}")
                 } else {
                     Timber.d("Cache empty - app opened first time")
                 }
-
             } catch (e: Exception) {
                 Timber.e(e, "Cache load failed")
-                _uiState.update {
-                    it.copy(isLoadingCache = false)
-                }
+                _uiState.update { it.copy(isLoadingCache = false) }
             }
         }
     }
@@ -60,9 +54,17 @@ class LocationViewModel @Inject constructor(
             repository.getLocationHistory()
                 .catch { e -> Timber.e(e, "History error") }
                 .collect { historyList ->
+                    val latest = historyList.firstOrNull()
                     _uiState.update {
-                        it.copy(locationCount = historyList.size)
+                        it.copy(
+                            locationCount = historyList.size,
+                            currentLocation = latest ?: it.currentLocation,
+                            accuracy = latest?.accuracy ?: it.accuracy,
+                            isLoadingCache = false,
+                            errorMessage = null // Clear any error once we get data
+                        )
                     }
+                    Timber.d("DB updated - latest: ${latest?.formattedCoordinates()}")
                 }
         }
     }
@@ -79,24 +81,17 @@ class LocationViewModel @Inject constructor(
     }
 
     fun startTracking() {
-        _uiState.update {
-            it.copy(isTracking = true, errorMessage = null)
-        }
+        _uiState.update { it.copy(isTracking = true, errorMessage = null) }
         Timber.d("Tracking started")
     }
 
     fun stopTracking() {
-        _uiState.update {
-            it.copy(isTracking = false)
-        }
+        _uiState.update { it.copy(isTracking = false) }
         Timber.d("Tracking stopped")
     }
 
     fun onGpsStateChanged(isEnabled: Boolean) {
-        _uiState.update {
-            it.copy(isGpsEnabled = isEnabled)
-        }
-
+        _uiState.update { it.copy(isGpsEnabled = isEnabled) }
         if (!isEnabled) {
             _uiState.update {
                 it.copy(errorMessage = "GPS is Turned Off - Please TurnOn")
@@ -105,16 +100,12 @@ class LocationViewModel @Inject constructor(
     }
 
     fun onError(message: String) {
-        _uiState.update {
-            it.copy(errorMessage = message)
-        }
+        _uiState.update { it.copy(errorMessage = message) }
         Timber.e("Error: $message")
     }
 
     fun clearError() {
-        _uiState.update {
-            it.copy(errorMessage = null)
-        }
+        _uiState.update { it.copy(errorMessage = null) }
     }
 
     override fun onCleared() {
